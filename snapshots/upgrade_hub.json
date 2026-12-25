@@ -555,7 +555,64 @@
         "2,625 → 6,875"
       ],
       "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "87fbd7f0d0f1e583": {
+      "player_id": "83381-souza",
+      "player_name": "Souza",
+      "after_ovr": "73",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "RB 边后卫",
+        "RB 伪后卫",
+        "RB 边翼卫",
+        "RB 进攻型边翼卫",
+        "RB 内收型边翼卫",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY"
+      ],
+      "first_seen_at": "2026-12-25T15:01:06+08:00"
+    },
+    "1e6696afbe73083c": {
+      "player_id": "83517-izan-gonzalez",
+      "player_name": "Izan González",
+      "after_ovr": "74",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "CAM 组织核心",
+        "CAM 影子前锋",
+        "CAM 半边锋",
+        "CAM 经典 10 号",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY"
+      ],
+      "first_seen_at": "2026-12-25T15:01:06+08:00"
+    },
+    "fc3b44917f9b472d": {
+      "player_id": "193794-villalibre",
+      "player_name": "Villalibre",
+      "after_ovr": "85",
+      "compare_href": "",
+      "chips": [
+        "LM 边锋",
+        "LM 边前卫",
+        "LM 边路组织核心",
+        "LM 内锋",
+        "LW 边锋",
+        "LW 内锋",
+        "LW 边路组织核心"
+      ],
+      "first_seen_at": "2026-12-25T15:01:06+08:00"
     }
   },
-  "updated_at": "2026-12-25T14:44:21+08:00"
+  "updated_at": "2026-12-25T15:01:06+08:00"
 }
