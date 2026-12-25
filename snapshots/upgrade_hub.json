@@ -1,0 +1,561 @@
+{
+  "seen": {
+    "a73b4b9e7a18aac9": {
+      "player_id": "271132-gabriel-silva-vieira-gabriel-silva",
+      "player_name": "Gabriel Silva",
+      "after_ovr": "86",
+      "compare_href": "",
+      "chips": [
+        "精准射门"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "6a832ca6962f68f0": {
+      "player_id": "266245-nestory-irankunda",
+      "player_name": "Irankunda",
+      "after_ovr": "87",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "诡术师",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "6,150 → 8,250"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "57d1fc4746afb84e": {
+      "player_id": "254817-maximiliano-araujo",
+      "player_name": "Araújo",
+      "after_ovr": "88",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "跟防",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "8,250 → 12,450"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "cf66c9f2ebcf7df5": {
+      "player_id": "278061-tidiam-gomis",
+      "player_name": "Gomis",
+      "after_ovr": "73",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "28ad1b96d89112a3": {
+      "player_id": "83381-souza",
+      "player_name": "Souza",
+      "after_ovr": "73",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "RB 边后卫",
+        "RB 伪后卫",
+        "RB 边翼卫",
+        "RB 进攻型边翼卫",
+        "RB 内收型边翼卫",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "8045e3a3889b0237": {
+      "player_id": "253755-talles-magno",
+      "player_name": "Talles Magno",
+      "after_ovr": "74",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "c3c2eaf40a79b091": {
+      "player_id": "207791-yussuf-poulsen",
+      "player_name": "Poulsen",
+      "after_ovr": "74",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "09dfd2c93e6dbf7c": {
+      "player_id": "83517-izan-gonzalez",
+      "player_name": "Izan González",
+      "after_ovr": "74",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "CAM 组织核心",
+        "CAM 影子前锋",
+        "CAM 半边锋",
+        "CAM 经典 10 号",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "24c8b1bc7dbaf8ec": {
+      "player_id": "247325-cade-cowell",
+      "player_name": "Cowell",
+      "after_ovr": "74",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "3a85b36d01853cae": {
+      "player_id": "193794-villalibre",
+      "player_name": "Villalibre",
+      "after_ovr": "85",
+      "compare_href": "",
+      "chips": [
+        "LM 边锋",
+        "LM 边前卫",
+        "LM 边路组织核心",
+        "LM 内锋",
+        "LW 边锋",
+        "LW 内锋",
+        "LW 边路组织核心"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "36b2492ba13fa15a": {
+      "player_id": "253163-ronald-araujo",
+      "player_name": "Araujo",
+      "after_ovr": "86",
+      "compare_href": "",
+      "chips": [
+        "预判"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "f54275435496afe4": {
+      "player_id": "264388-moleiro",
+      "player_name": "Moleiro",
+      "after_ovr": "86",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "3,150 → 6,150"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "c140b5d4992fcceb": {
+      "player_id": "210935-domenico-berardi",
+      "player_name": "Berardi",
+      "after_ovr": "87",
+      "compare_href": "",
+      "chips": [
+        "精准射门"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "b1b7987d84d86e82": {
+      "player_id": "234396-alphonso-davies",
+      "player_name": "Davies",
+      "after_ovr": "87",
+      "compare_href": "",
+      "chips": [
+        "拦截"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "a98b2c411f8303bc": {
+      "player_id": "245879-caroline-weir",
+      "player_name": "Weir",
+      "after_ovr": "88",
+      "compare_href": "",
+      "chips": [
+        "大力传球"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "811d9254b1bbcdb9": {
+      "player_id": "259240-adam-wharton",
+      "player_name": "Wharton",
+      "after_ovr": "88",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "斗士",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "8,250 → 12,450"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "9faf02bca200c925": {
+      "player_id": "236477-alexis-claude-maurice",
+      "player_name": "Claude-Maurice",
+      "after_ovr": "88",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "颠覆者",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "8,250 → 12,450"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "6f4df86bb571c5b9": {
+      "player_id": "234579-julian-quinones",
+      "player_name": "Quiñones",
+      "after_ovr": "89",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "执行者",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "12,450 → 16,500"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "d3fcb8fe102b63ad": {
+      "player_id": "247257-ibanez",
+      "player_name": "Ibañez",
+      "after_ovr": "89",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "12,450 → 16,500"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "8345f2fc5a39bf08": {
+      "player_id": "251570-rayan-cherki",
+      "player_name": "Cherki",
+      "after_ovr": "89",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "12,450 → 16,500"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "2897118aa5bd0184": {
+      "player_id": "246191-julian-alvarez",
+      "player_name": "Alvarez",
+      "after_ovr": "89",
+      "compare_href": "",
+      "chips": [
+        "技术"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "2c5577f8949c5d84": {
+      "player_id": "256853-malik-tillman",
+      "player_name": "Tillman",
+      "after_ovr": "89",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "12,450 → 16,500"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "2590dc1cce15b4c1": {
+      "player_id": "245697-clara-mateo",
+      "player_name": "Mateo",
+      "after_ovr": "89",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "12,450 → 16,500"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "59e6bd5d1f82599b": {
+      "player_id": "277031-abdukodir-khusanov",
+      "player_name": "Khusanov",
+      "after_ovr": "90",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "16,500 → 21,000"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "30cb664f6df9432a": {
+      "player_id": "265674-selma-bacha",
+      "player_name": "Bacha",
+      "after_ovr": "90",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "16,500 → 21,000"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "fb11e5c03cf62a73": {
+      "player_id": "247090-enzo-fernandez",
+      "player_name": "Fernández",
+      "after_ovr": "90",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "16,500 → 21,000"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "fde048a2163ade7e": {
+      "player_id": "237288-mariona",
+      "player_name": "Mariona",
+      "after_ovr": "90",
+      "compare_href": "",
+      "chips": [
+        "大力传球"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "6937865e45a967da": {
+      "player_id": "232580-gabriel",
+      "player_name": "Gabriel",
+      "after_ovr": "92",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "28,500 → 30,000"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "aa084d389e7ff59b": {
+      "player_id": "239807-davide-frattesi",
+      "player_name": "Frattesi",
+      "after_ovr": "84",
+      "compare_href": "",
+      "chips": [
+        "+1 SHO",
+        "+1 PAS"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "524533c4f7b3a94b": {
+      "player_id": "274753-tarciane-karen-dos-santos-de-lima-tarciane",
+      "player_name": "Tarciane",
+      "after_ovr": "84",
+      "compare_href": "",
+      "chips": [
+        "斗士"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "3a0f4bdd06f6be0f": {
+      "player_id": "275029-ibrahim-maza",
+      "player_name": "Maza",
+      "after_ovr": "85",
+      "compare_href": "",
+      "chips": [
+        "健步如飞"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "cebda13b3a99a21d": {
+      "player_id": "231747-kylian-mbappe",
+      "player_name": "Mbappé",
+      "after_ovr": "92",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "23,750 → 25,000"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "1df4b7068da3f5b3": {
+      "player_id": "239085-erling-haaland",
+      "player_name": "Haaland",
+      "after_ovr": "92",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "23,750 → 25,000"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "f3d6001638581cfe": {
+      "player_id": "248550-vivian",
+      "player_name": "Vivian",
+      "after_ovr": "88",
+      "compare_href": "",
+      "chips": [
+        "节日大决战升级",
+        "+2 OVR",
+        "空中堡垒",
+        "+2 PAC",
+        "+2 SHO",
+        "+2 PAS",
+        "+2 DRI",
+        "+2 DEF",
+        "+2 PHY",
+        "5,125 → 10,375"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "093327fd05ea9498": {
+      "player_id": "255001-nicolo-rovella",
+      "player_name": "Rovella",
+      "after_ovr": "87",
+      "compare_href": "",
+      "chips": [
+        "节日大决战升级",
+        "+2 OVR",
+        "跟防",
+        "+2 PAC",
+        "+2 SHO",
+        "+2 PAS",
+        "+2 DRI",
+        "+2 DEF",
+        "+2 PHY",
+        "2,625 → 6,875"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    },
+    "f37f92e3cdbef088": {
+      "player_id": "258966-andrea-cambiaso",
+      "player_name": "Cambiaso",
+      "after_ovr": "87",
+      "compare_href": "",
+      "chips": [
+        "节日大决战升级",
+        "+2 OVR",
+        "斗士",
+        "+2 PAC",
+        "+2 SHO",
+        "+2 PAS",
+        "+2 DRI",
+        "+2 DEF",
+        "+2 PHY",
+        "2,625 → 6,875"
+      ],
+      "first_seen_at": "2026-12-25T14:44:21+08:00"
+    }
+  },
+  "updated_at": "2026-12-25T14:44:21+08:00"
+}
