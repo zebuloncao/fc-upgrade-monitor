@@ -2,12 +2,12 @@ name: FC动态卡升级监控 (FUT.GG Upgrade Hub)
 
 on:
   schedule:
-    # 每 30 分钟巡检一次 FUT.GG Upgrade Hub
-    - cron: "*/30 * * * *"
+    # 每 15 分钟巡检一次 FUT.GG Upgrade Hub
+    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       force_test_count:
-        description: "手动测试推送人数（0 为正常 Diff 模式，例如填 3 立即推送最新 3 名球员测试）"
+        description: "手动测试推送人数（0 为正常 Diff 模式，例如填 4 立即推送最新 4 名球员测试）"
         required: false
         default: "0"
         type: string
