@@ -1,0 +1,88 @@
+name: FC动态卡升级监控 (FUT.GG Upgrade Hub)
+
+on:
+  schedule:
+    # 每 30 分钟巡检一次 FUT.GG Upgrade Hub
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      force_test_count:
+        description: "手动测试推送人数（0 为正常 Diff 模式，例如填 3 立即推送最新 3 名球员测试）"
+        required: false
+        default: "0"
+        type: string
+      dry_run:
+        description: "仅渲染图片并上传为 Artifact，不发送到 Discord"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: futgg-upgrade-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-1.49
+
+      - name: Install dependencies & Chinese fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+          pip install --quiet playwright
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            playwright install chromium
+          fi
+          playwright install-deps chromium
+
+      - name: Run FUT.GG Upgrade Hub monitor
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_UPGRADE_WEBHOOK_URL }}
+          DISCORD_THREAD_ID: ${{ secrets.DISCORD_UPGRADE_THREAD_ID }}
+          FORCE_TEST_COUNT: ${{ inputs.force_test_count || '0' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          MAX_PLAYERS_PER_IMAGE: "4"
+          INITIAL_PUSH_COUNT: "0"
+        run: |
+          python3 futgg_upgrade_monitor.py
+
+      - name: Upload rendered PNGs on dry-run / manual test
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fc-upgrade-cards-${{ github.run_id }}
+          path: out_upgrade_cards/*.png
+          if-no-files-found: ignore
+
+      - name: Commit updated snapshot
+        if: ${{ inputs.dry_run != true && (inputs.force_test_count == '' || inputs.force_test_count == '0') }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f snapshots/upgrade_hub.json ] && [ -n "$(git status --porcelain snapshots/upgrade_hub.json)" ]; then
+            git add snapshots/upgrade_hub.json
+            git commit -m "chore: update FUT.GG Upgrade Hub snapshot"
+            git push
+          else
+            echo "No snapshot changes to commit."
+          fi
