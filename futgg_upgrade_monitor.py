@@ -288,12 +288,12 @@ EXTRACT_CARDS_JS = r"""
         iconEl.getAttribute('src') || '',
         iconEl.getAttribute('currentSrc') || '',
         (iconEl.getAttribute('class') || ''),
-        (iconEl.outerHTML || '').slice(0, 1200)
+        (iconEl.outerHTML || '').slice(0, 1500)
       );
     }
     const blob = attrs.join(' ').toLowerCase();
 
-    // 优先判定 ++（Role++）
+    // 1) 显式属性命中 ++（Role++）
     if (
       blob.includes('++') ||
       /plus[-_\s]?plus|double[-_\s]?plus|role[-_\s]?2|familiarity[-_\s]?2|level[-_\s]?2|plusplus/.test(blob)
@@ -301,34 +301,69 @@ EXTRACT_CARDS_JS = r"""
       return '++';
     }
 
-    // 判定 +（Role+）：常见为 plus 类名/文件名，或含绿色/金色十字 SVG 图标
-    if (
-      /role[-_\s]?plus|plus[-_\s]?role|familiarity[-_\s]?1|level[-_\s]?1|\bplus\b/.test(blob)
-    ) {
-      return '+';
-    }
-
-    // 兜底：检查图标是否为带 + 的内联 SVG（FUT.GG 的 Role+ 图标在 SVG 中通常带绿色/翠绿色 + 号）
+    // 2) 检查内联 SVG 的几何结构（FUT.GG 的 Role+ 与 Role++ 都是绿色图标，区别在于 ++ 包含两个独立十字且偏宽）
     if (iconEl && iconEl.tagName && iconEl.tagName.toUpperCase() === 'SVG') {
+      const paths = Array.from(iconEl.querySelectorAll('path')).filter((p) => {
+        const fill = (p.getAttribute('fill') || '').toLowerCase();
+        const op = parseFloat(p.getAttribute('opacity') || '1');
+        return fill !== 'none' && op > 0.05;
+      });
+      const linesAndRects = iconEl.querySelectorAll('line, rect');
+
+      // 统计独立闭合子路径数（每个闭合 Z 或独立多顶点 path 代表一个独立图形）
+      let closedSubpaths = 0;
+      let complexPaths = 0;
+      for (const p of paths) {
+        const d = p.getAttribute('d') || '';
+        const zCount = (d.match(/[Zz]/g) || []).length;
+        const mCount = (d.match(/[Mm]\s*-?\d/g) || []).length;
+        closedSubpaths += Math.max(zCount, mCount);
+        const cmdCount = (d.match(/[LlHhVvCcQq]/g) || []).length;
+        if (cmdCount >= 6) complexPaths += 1;
+      }
+
+      // 检查 viewBox 或实际渲染尺寸是否明显宽于高（++ 图标通常由左大 + 和右上小 + 组成，宽高比 > 1.15）
+      let isWide = false;
+      const vb = (iconEl.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+      if (vb.length === 4 && vb[2] > 0 && vb[3] > 0 && vb[2] / vb[3] > 1.15) {
+        isWide = true;
+      } else {
+        const rect = iconEl.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0 && rect.width / rect.height > 1.15) {
+          isWide = true;
+        }
+      }
+
+      if (complexPaths >= 2 || closedSubpaths >= 2 || linesAndRects.length >= 4 || isWide) {
+        return '++';
+      }
+
       const svgRaw = (iconEl.outerHTML || '').toLowerCase();
-      // 检查是否包含两条十字交叉路径/绿色填充（排除纯白/纯灰的基础角色图标）
-      const hasGreen =
+      const hasGreenOrGold =
         svgRaw.includes('#22c55e') ||
         svgRaw.includes('#10b981') ||
         svgRaw.includes('#4ade80') ||
         svgRaw.includes('#00d26a') ||
         svgRaw.includes('#16a34a') ||
-        svgRaw.includes('emerald') ||
-        svgRaw.includes('green');
-      const hasGold =
         svgRaw.includes('#eab308') ||
         svgRaw.includes('#facc15') ||
-        svgRaw.includes('#f59e0b') ||
-        svgRaw.includes('#ffd700') ||
-        svgRaw.includes('gold') ||
-        svgRaw.includes('amber');
-      if (hasGold) return '++';
-      if (hasGreen) return '+';
+        svgRaw.includes('emerald') ||
+        svgRaw.includes('green') ||
+        svgRaw.includes('gold');
+      if (hasGreenOrGold) return '+';
+    }
+
+    // 3) 若是 img 图标，检查渲染宽高比或文件名
+    if (iconEl && iconEl.tagName && iconEl.tagName.toUpperCase() === 'IMG') {
+      const rect = iconEl.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0 && rect.width / rect.height > 1.15) {
+        return '++';
+      }
+    }
+
+    // 4) 兜底命中单 +
+    if (/role[-_\s]?plus|plus[-_\s]?role|familiarity[-_\s]?1|level[-_\s]?1|\bplus\b/.test(blob)) {
+      return '+';
     }
     return '';
   }
@@ -677,7 +712,7 @@ def capture_card_and_icon_screenshots(page: Page, items: list[dict[str, Any]]) -
         for chip in item["chips"]:
             icon_attr = chip.get("icon_attr", "")
             chip["icon_data_uri"] = ""
-            if not icon_attr:
+            if not icon_attr or chip.get("kind", "").startswith("role"):
                 continue
             icon_loc = page.locator(f'[data-fc-icon="{icon_attr}"]').first
             try:
@@ -953,33 +988,25 @@ html, body {
   border: 1px solid #6d28d9;
 }
 
-/* 角色胶囊统一使用深炭黑底，明确区分普通角色 / 角色+ / 角色++ */
-.chip-role {
-  background: #181a24;
-  color: #e5e7eb;
-  border: 1px solid #373f5e;
-}
-
-.chip-role-plus {
-  background: #12241d;
-  color: #ecfdf5;
-  border: 1px solid #10b981;
-}
-
+/* 角色胶囊保持低调浅灰底（不抢主视觉、不加前置 icon），用清晰的 + / ++ 文字标明等级 */
+.chip-role,
+.chip-role-plus,
 .chip-role-plusplus {
-  background: #241e0f;
-  color: #fef3c7;
-  border: 1.5px solid #eab308;
+  background: #f6f8f7;
+  color: #1f2937;
+  border: 1px solid #dce2df;
+  font-size: 12px;
+  padding: 5px 8px;
 }
 
 .role-badge-plus {
-  color: #34d399;
-  font-weight: 900;
+  color: #047857;
+  font-weight: 800;
   margin-left: 1px;
 }
 
 .role-badge-plusplus {
-  color: #facc15;
+  color: #b45309;
   font-weight: 900;
   margin-left: 1px;
 }
@@ -1038,11 +1065,11 @@ def render_chip_html(chip: dict[str, Any]) -> str:
         return f'<span class="chip chip-rarity">{icon_html}{safe_text}</span>'
     if kind == "role_plusplus":
         clean_name = html.escape(re.sub(r"\+\+?$", "", raw_text).strip())
-        return f'<span class="chip chip-role-plusplus">{icon_html}{clean_name}<span class="role-badge-plusplus">++</span></span>'
+        return f'<span class="chip chip-role-plusplus">{clean_name}<span class="role-badge-plusplus">++</span></span>'
     if kind == "role_plus":
         clean_name = html.escape(re.sub(r"\+$", "", raw_text).strip())
-        return f'<span class="chip chip-role-plus">{icon_html}{clean_name}<span class="role-badge-plus">+</span></span>'
-    return f'<span class="chip chip-role">{icon_html}{safe_text}</span>'
+        return f'<span class="chip chip-role-plus">{clean_name}<span class="role-badge-plus">+</span></span>'
+    return f'<span class="chip chip-role">{safe_text}</span>'
 
 
 def build_page_html(
