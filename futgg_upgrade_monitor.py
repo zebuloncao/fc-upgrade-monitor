@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
-FUT.GG Upgrade Hub (简体中文) 自动监控、V4 紧凑放大版出图与 Discord 推送脚本。
+FUT.GG Upgrade Hub (简体中文) 自动监控、V5 2×2 网格出图与 Discord 推送脚本。
 
 核心特性：
-1. 监控 https://www.fut.gg/zh-cn/upgrade-hub/，基于本地快照 (snapshots/upgrade_hub.json) 做精准 Diff，
-   不依赖网页端静态 SSR 的「新」角标。
-2. 直接通过 Playwright 截取右侧「升级后卡面」DOM 元素，并对每个增量胶囊里的官方图标元素
-   (PlayStyle / PlayStyle+ / 物品分数绿宝石 / 物品稀有度) 直接进行透明底元素截图，彻底绕开
-   SVG sprite (<use>)、currentColor 样式丢失与 CDN CORS 拦截问题。
-3. 1:1 复刻 FC INFO「FC动态卡升级」紧凑放大版视觉规范（直角画布防白边、顶栏绿黄渐变条、
-   放大升级卡面至 196px 宽、收紧全局边距、无卡片左绿条、固定上对齐球员名、每张图最多 4 名球员自动分页）。
-4. 通过 Discord Webhook 批量发送图片；支持 FORCE_TEST_COUNT 与 DRY_RUN 调试模式。
+1. 监控 https://www.fut.gg/zh-cn/upgrade-hub/，支持自动翻页（?page=2, 3...）：
+   - 日常监控模式：从第 1 页往后扫描，遇到本地快照 (snapshots/upgrade_hub.json) 已记录的球员即自动停止；
+     若遇到大型更新单次超过 12 名球员，会自动继续翻页直到全部抓全。
+   - 手动测试模式（FORCE_TEST_COUNT）：自动翻页凑够指定人数（如 36 人 = 3 页）。
+2. 在每一页 DOM 卸载前，直接通过 Playwright 截取右侧「升级后卡面」以及每个胶囊里的官方透明图标
+   (PlayStyle / PlayStyle+ / 物品分数绿宝石 / 物品稀有度)，彻底避免 SVG Sprite 或 CDN 跨域丢图。
+3. 1:1 复刻定稿版 V5「FC动态卡升级」2×2 网格排版（深色卡面展示区 → 居中粗体球员名 → 底部紧凑胶囊，
+   直角画布防白边、顶栏绿黄渐变条、每张图最多 4 名球员自动分页、2x Retina 高清输出）。
+4. 通过 Discord Webhook 分批发送图片；支持 FORCE_TEST_COUNT 与 DRY_RUN 调试模式。
 """
 
 from __future__ import annotations
@@ -44,7 +45,7 @@ DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
 DISCORD_THREAD_ID = os.getenv("DISCORD_THREAD_ID", "").strip()
 
 MAX_PLAYERS_PER_IMAGE = int(os.getenv("MAX_PLAYERS_PER_IMAGE", "4"))
-MAX_CARDS_TO_SCAN = int(os.getenv("MAX_CARDS_TO_SCAN", "40"))
+MAX_PAGES_TO_SCAN = int(os.getenv("MAX_PAGES_TO_SCAN", "5"))
 FORCE_TEST_COUNT = int(os.getenv("FORCE_TEST_COUNT", "0"))
 INITIAL_PUSH_COUNT = int(os.getenv("INITIAL_PUSH_COUNT", "0"))
 DRY_RUN = os.getenv("DRY_RUN", "false").lower() in ("1", "true", "yes")
@@ -66,6 +67,13 @@ def get_logo_data_uri() -> str:
 
 def now_beijing() -> datetime:
     return datetime.now(BEIJING_TZ)
+
+
+def build_page_url(base_url: str, page_num: int) -> str:
+    if page_num <= 1:
+        return base_url
+    sep = "&" if "?" in base_url else "?"
+    return f"{base_url}{sep}page={page_num}"
 
 
 # ==============================================================================
@@ -92,17 +100,22 @@ def save_snapshot(snapshot: dict[str, Any]) -> None:
     )
 
 
-def compute_fingerprint(player_id: str, chip_texts: list[str]) -> str:
+def compute_fingerprint(
+    player_id: str,
+    after_ovr: str,
+    compare_href: str,
+    chip_texts: list[str],
+) -> str:
     normalized = [re.sub(r"\s+", " ", t.strip()) for t in chip_texts if t.strip()]
-    payload = f"{player_id}|{'||'.join(sorted(normalized))}"
+    payload = f"{player_id}|ovr:{after_ovr.strip()}|cmp:{compare_href.strip()}|{'||'.join(sorted(normalized))}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
 # ==============================================================================
-# Playwright 抓取 FUT.GG Upgrade Hub（标记卡面 + 标记每个官方图标供直接截图）
+# Playwright 抓取 FUT.GG Upgrade Hub 单页（标记卡面 + 标记每个官方图标）
 # ==============================================================================
 EXTRACT_CARDS_JS = r"""
-(maxCards) => {
+() => {
   const candidates = [];
   const seenNodes = new Set();
 
@@ -128,7 +141,6 @@ EXTRACT_CARDS_JS = r"""
       seenNodes.add(cardEl);
       candidates.push(cardEl);
     }
-    if (candidates.length >= maxCards) break;
   }
 
   // 策略 2：兜底查找任意含 2 个 /players/ 链接的卡片容器
@@ -150,18 +162,15 @@ EXTRACT_CARDS_JS = r"""
           candidates.push(el);
         }
       }
-      if (candidates.length >= maxCards) break;
     }
   }
 
   function findChipIcon(el) {
-    // 优先找 svg 或 img
     const direct = el.querySelector('svg, img');
     if (direct) {
       const r = direct.getBoundingClientRect();
       if (r.width >= 6 && r.height >= 6) return direct;
     }
-    // 兜底找通过 CSS background-image 或 mask-image 绘制的图标 span/div
     const subEls = Array.from(el.querySelectorAll('span, div, i'));
     for (const child of subEls) {
       const st = window.getComputedStyle(child);
@@ -203,7 +212,6 @@ EXTRACT_CARDS_JS = r"""
       }
       const st = window.getComputedStyle(iconEl);
       const colorStr = `${st.color || ''} ${st.fill || ''}`.toLowerCase();
-      // 金色 rgb 通常 R>200, G>150, B<110
       const rgb = colorStr.match(/rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)/);
       if (rgb) {
         const r = parseInt(rgb[1], 10);
@@ -310,10 +318,32 @@ EXTRACT_CARDS_JS = r"""
 
     if (chips.length === 0) continue;
 
+    // 提取「比较」按钮链接（含精确前后版本 ID）与升级后总评 OVR
+    const compareAnchor = card.querySelector('a[href*="/compare/"]');
+    const compareHref = compareAnchor ? (compareAnchor.getAttribute('href') || '').trim() : '';
+
+    let afterOvr = '';
+    const afterText = (afterLink.innerText || '').trim();
+    const ovrFromText = afterText.match(/\b([4-9]\d)\b/);
+    if (ovrFromText) {
+      afterOvr = ovrFromText[1];
+    } else {
+      for (const im of imgs) {
+        const alt = (im.getAttribute('alt') || '').trim();
+        const m = alt.match(/\b([4-9]\d)\s*$/);
+        if (m) {
+          afterOvr = m[1];
+          break;
+        }
+      }
+    }
+
     results.push({
       player_id: playerId,
       player_name: playerName,
       player_url: href.startsWith('http') ? href : `https://www.fut.gg${href}`,
+      after_ovr: afterOvr,
+      compare_href: compareHref,
       shot_attr: shotAttr,
       chips,
     });
@@ -346,44 +376,49 @@ def classify_chip(chip: dict[str, Any]) -> str:
     return "stat"
 
 
-def scrape_upgrade_hub(page: Page) -> list[dict[str, Any]]:
-    print(f"[INFO] 正在访问 {UPGRADE_HUB_URL} ...")
-    page.goto(UPGRADE_HUB_URL, wait_until="domcontentloaded", timeout=60_000)
+def scrape_single_page(page: Page, page_num: int) -> list[dict[str, Any]]:
+    target_url = build_page_url(UPGRADE_HUB_URL, page_num)
+    print(f"[INFO] 正在访问第 {page_num} 页: {target_url}")
+    page.goto(target_url, wait_until="domcontentloaded", timeout=60_000)
 
     try:
         page.wait_for_selector('a[href*="/players/"]', timeout=30_000)
     except Exception:
-        print("[WARN] 等待球员链接超时，尝试继续解析当前 DOM", file=sys.stderr)
+        print(f"[WARN] 第 {page_num} 页等待球员链接超时，尝试继续解析当前 DOM", file=sys.stderr)
 
     # 轻度滚动触发懒加载卡面与图标
-    page.evaluate("window.scrollTo(0, 600)")
-    page.wait_for_timeout(1200)
+    page.evaluate("window.scrollTo(0, 700)")
+    page.wait_for_timeout(1000)
     page.evaluate("window.scrollTo(0, 0)")
-    page.wait_for_timeout(800)
+    page.wait_for_timeout(600)
 
-    raw_cards: list[dict[str, Any]] = page.evaluate(EXTRACT_CARDS_JS, MAX_CARDS_TO_SCAN)
-    print(f"[INFO] 页面共解析到 {len(raw_cards)} 条升级记录")
+    raw_cards: list[dict[str, Any]] = page.evaluate(EXTRACT_CARDS_JS)
+    print(f"[INFO] 第 {page_num} 页解析到 {len(raw_cards)} 条升级记录")
 
     enriched: list[dict[str, Any]] = []
     for item in raw_cards:
         for chip in item["chips"]:
             chip["kind"] = classify_chip(chip)
-
         chip_texts = [c["text"] for c in item["chips"]]
-        item["fingerprint"] = compute_fingerprint(item["player_id"], chip_texts)
+        item["fingerprint"] = compute_fingerprint(
+            item["player_id"],
+            item.get("after_ovr", ""),
+            item.get("compare_href", ""),
+            chip_texts,
+        )
         enriched.append(item)
 
     return enriched
 
 
 def capture_card_and_icon_screenshots(page: Page, items: list[dict[str, Any]]) -> None:
-    """对需要推送的新增球员直接截取右侧升级后卡面 + 每个胶囊里的官方透明图标。"""
+    """在当前页面未翻页前，截取需要推送的球员升级卡面 + 每个胶囊里的官方透明图标。"""
     for item in items:
         shot_attr = item["shot_attr"]
         locator = page.locator(f'[data-fc-shot="{shot_attr}"]').first
         try:
             locator.scroll_into_view_if_needed(timeout=5_000)
-            page.wait_for_timeout(150)
+            page.wait_for_timeout(120)
             png_bytes = locator.screenshot(type="png")
             b64 = base64.b64encode(png_bytes).decode("ascii")
             item["card_img_data_uri"] = f"data:image/png;base64,{b64}"
@@ -391,7 +426,6 @@ def capture_card_and_icon_screenshots(page: Page, items: list[dict[str, Any]]) -
             print(f"[WARN] 截取卡面失败 ({item['player_name']}): {exc}", file=sys.stderr)
             item["card_img_data_uri"] = ""
 
-        # 直接截取官方图标（透明底），彻底兼容 SVG sprite / currentColor / CDN 跨域图片
         for chip in item["chips"]:
             icon_attr = chip.get("icon_attr", "")
             chip["icon_data_uri"] = ""
@@ -410,8 +444,84 @@ def capture_card_and_icon_screenshots(page: Page, items: list[dict[str, Any]]) -
                 )
 
 
+def scrape_with_pagination(
+    page: Page,
+    seen: dict[str, Any],
+    is_first_run: bool,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """
+    自动翻页抓取升级记录，并即时对需要推送的球员完成卡面与图标截图。
+    返回: (all_scanned_cards, to_push_cards)
+    """
+    if FORCE_TEST_COUNT > 0:
+        max_pages = max(MAX_PAGES_TO_SCAN, math.ceil(FORCE_TEST_COUNT / 12) + 1)
+    elif is_first_run:
+        # 首次静默建基线，默认扫描前 2 页（24 人）防止跨页抖动
+        max_pages = min(2, MAX_PAGES_TO_SCAN)
+    else:
+        max_pages = MAX_PAGES_TO_SCAN
+
+    all_cards: list[dict[str, Any]] = []
+    to_push: list[dict[str, Any]] = []
+    run_fingerprints: set[str] = set()
+
+    for page_num in range(1, max_pages + 1):
+        page_cards = scrape_single_page(page, page_num)
+        if not page_cards:
+            print(f"[INFO] 第 {page_num} 页无记录，停止翻页")
+            break
+
+        # 过滤本次运行内跨页重复的记录
+        unique_page_cards: list[dict[str, Any]] = []
+        for c in page_cards:
+            if c["fingerprint"] not in run_fingerprints:
+                run_fingerprints.add(c["fingerprint"])
+                unique_page_cards.append(c)
+
+        if not unique_page_cards:
+            print(f"[INFO] 第 {page_num} 页与前页完全重复（已到达末页），停止翻页")
+            break
+
+        all_cards.extend(unique_page_cards)
+
+        # 筛选本页需要推送并立即截图的球员
+        page_to_push: list[dict[str, Any]] = []
+        hit_existing = False
+
+        if FORCE_TEST_COUNT > 0:
+            remaining = FORCE_TEST_COUNT - len(to_push)
+            if remaining > 0:
+                page_to_push = unique_page_cards[:remaining]
+        elif is_first_run:
+            if INITIAL_PUSH_COUNT > 0:
+                remaining = INITIAL_PUSH_COUNT - len(to_push)
+                if remaining > 0:
+                    page_to_push = unique_page_cards[:remaining]
+        else:
+            for c in unique_page_cards:
+                if c["fingerprint"] in seen:
+                    hit_existing = True
+                else:
+                    page_to_push.append(c)
+
+        if page_to_push:
+            print(f"[INFO] 第 {page_num} 页命中 {len(page_to_push)} 名待推送球员，正在截取卡面与官方图标...")
+            capture_card_and_icon_screenshots(page, page_to_push)
+            to_push.extend(page_to_push)
+
+        # 提前停止条件
+        if FORCE_TEST_COUNT > 0 and len(to_push) >= FORCE_TEST_COUNT:
+            print(f"[INFO] 测试模式已凑够 {len(to_push)} 名球员，停止翻页")
+            break
+        if not FORCE_TEST_COUNT and not is_first_run and hit_existing:
+            print(f"[INFO] 第 {page_num} 页已触达快照基线，停止继续翻页")
+            break
+
+    return all_cards, to_push
+
+
 # ==============================================================================
-# 紧凑放大版 HTML 生成与 Playwright 高清出图
+# V5 2×2 网格版 HTML 生成与 Playwright 高清出图
 # ==============================================================================
 CARD_CSS = """
 :root {
@@ -532,80 +642,96 @@ html, body {
   letter-spacing: 0.06em;
 }
 
-/* 紧凑主体区：大幅减少左右及卡片间距，突出球员卡面 */
+/* 2×2 网格主体 */
 .canvas-body {
   padding: 14px 16px 16px;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-items: stretch;
 }
 
-/* 单个球员卡片：白底圆角 + 放大卡面（196px）+ 严格上对齐 */
-.upgrade-row {
+/* 当本页仅有 1 名球员时，单卡居中展示避免半边留空 */
+.canvas-body.single-item {
+  grid-template-columns: minmax(0, 380px);
+  justify-content: center;
+}
+
+/* 单个 2×2 卡片：上深色卡面展示区 → 中居中球员名 → 下增量胶囊 */
+.grid-card {
   background: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: 14px;
-  padding: 12px 14px;
-  display: grid;
-  grid-template-columns: 196px 1fr;
-  gap: 16px;
-  align-items: start;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
-.card-art-slot {
-  background: #181a24;
-  border-radius: 10px;
-  padding: 4px;
-  border: 1px solid #2a2e3f;
+.grid-card-stage {
+  background: linear-gradient(180deg, #161822 0%, #1c1f2e 100%);
+  padding: 12px 14px 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
-.card-art-slot img {
+.grid-card-art {
+  width: 186px;
+  max-width: 100%;
+}
+
+.grid-card-art img {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 7px;
+  border-radius: 6px;
 }
 
-.delta-panel {
+.grid-card-head {
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid #edf0ef;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 2px;
-  min-width: 0;
+  align-items: center;
+  justify-content: center;
 }
 
-.delta-player-name {
-  font-size: 24px;
+.grid-player-name {
+  font-size: 20px;
   font-weight: 900;
   color: var(--ink);
   line-height: 1.2;
   letter-spacing: -0.01em;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #edf0ef;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.chips-wrap {
+.grid-card-deltas {
+  padding: 11px 12px 12px;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
+  justify-content: center;
+  align-content: flex-start;
+  gap: 6px;
+  flex: 1;
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: 8px;
-  font-size: 14px;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: 12.5px;
   font-weight: 700;
   line-height: 1.2;
   font-family: "JetBrains Mono", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
 }
 
 .chip img {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
   object-fit: contain;
   display: block;
@@ -621,8 +747,8 @@ html, body {
   background: #f6f8f7;
   color: #1f2937;
   border: 1px solid #dce2df;
-  font-size: 13.5px;
-  padding: 7px 10px;
+  font-size: 12px;
+  padding: 5px 7.5px;
 }
 
 .chip-stat .plus {
@@ -722,25 +848,29 @@ def build_page_html(
     total_pages: int,
     logo_uri: str,
 ) -> str:
-    rows_html: list[str] = []
+    cards_html: list[str] = []
     for p in players:
         chips_html = "".join(render_chip_html(c) for c in p["chips"])
         img_tag = (
             f'<img src="{p["card_img_data_uri"]}" alt="{html.escape(p["player_name"])}">'
             if p.get("card_img_data_uri")
-            else f'<div style="color:#9ca3af;font-size:12px;text-align:center;padding:48px 8px;">{html.escape(p["player_name"])}</div>'
+            else f'<div style="color:#9ca3af;font-size:12px;text-align:center;padding:56px 8px;">{html.escape(p["player_name"])}</div>'
         )
-        rows_html.append(
+        cards_html.append(
             f"""
-            <div class="upgrade-row">
-              <div class="card-art-slot">{img_tag}</div>
-              <div class="delta-panel">
-                <div class="delta-player-name">{html.escape(p["player_name"])}</div>
-                <div class="chips-wrap">{chips_html}</div>
+            <div class="grid-card">
+              <div class="grid-card-stage">
+                <div class="grid-card-art">{img_tag}</div>
               </div>
+              <div class="grid-card-head">
+                <div class="grid-player-name">{html.escape(p["player_name"])}</div>
+              </div>
+              <div class="grid-card-deltas">{chips_html}</div>
             </div>
             """
         )
+
+    body_cls = "canvas-body single-item" if len(players) == 1 else "canvas-body"
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -765,8 +895,8 @@ def build_page_html(
         </div>
       </div>
     </div>
-    <div class="canvas-body">
-      {"".join(rows_html)}
+    <div class="{body_cls}">
+      {"".join(cards_html)}
     </div>
     <div class="canvas-footer">
       <span class="footer-brand">FC INFO</span>
@@ -800,7 +930,6 @@ def render_png_pages(
             logo_uri=logo_uri,
         )
         render_page.set_content(page_html, wait_until="load")
-        # 等待所有 data URI 图片解码完毕
         render_page.evaluate(
             """async () => {
               const imgs = Array.from(document.querySelectorAll('img'));
@@ -811,7 +940,7 @@ def render_png_pages(
         out_path = OUTPUT_DIR / f"fc_upgrade_{date_str.replace('/', '')}_p{idx + 1}.png"
         render_page.locator("#capture-root").screenshot(path=str(out_path), type="png")
         png_paths.append(out_path)
-        print(f"[INFO] 已渲染卡片图片: {out_path}")
+        print(f"[INFO] 已渲染 2×2 卡片图片: {out_path}")
 
     return png_paths
 
@@ -907,24 +1036,13 @@ def main() -> int:
         page = context.new_page()
 
         try:
-            cards = scrape_upgrade_hub(page)
-            if not cards:
+            all_cards, to_push = scrape_with_pagination(page, seen, is_first_run)
+            if not all_cards:
                 print("[WARN] 本次未抓取到任何升级记录，跳过更新快照与推送")
                 return 0
 
-            if FORCE_TEST_COUNT > 0:
-                print(f"[INFO] 测试模式：强制选取最新 {FORCE_TEST_COUNT} 名球员出图")
-                to_push = cards[:FORCE_TEST_COUNT]
-            elif is_first_run:
-                print(f"[INFO] 首次初始化快照，共记录 {len(cards)} 条基线数据")
-                to_push = cards[:INITIAL_PUSH_COUNT] if INITIAL_PUSH_COUNT > 0 else []
-            else:
-                to_push = [c for c in cards if c["fingerprint"] not in seen]
-
             if to_push:
-                print(f"[INFO] 检测到 {len(to_push)} 名新增升级球员，开始截取卡面与官方图标...")
-                capture_card_and_icon_screenshots(page, to_push)
-
+                print(f"[INFO] 共命中 {len(to_push)} 名待推送球员，开始渲染 V5 2×2 卡片...")
                 render_page = context.new_page()
                 render_page.set_viewport_size({"width": 720, "height": 1200})
                 date_str = now_beijing().strftime("%Y/%m/%d")
@@ -938,12 +1056,14 @@ def main() -> int:
             if FORCE_TEST_COUNT == 0:
                 now_iso = now_beijing().isoformat(timespec="seconds")
                 changed = False
-                for c in cards:
+                for c in all_cards:
                     fp = c["fingerprint"]
                     if fp not in seen:
                         seen[fp] = {
                             "player_id": c["player_id"],
                             "player_name": c["player_name"],
+                            "after_ovr": c.get("after_ovr", ""),
+                            "compare_href": c.get("compare_href", ""),
                             "chips": [ch["text"] for ch in c["chips"]],
                             "first_seen_at": now_iso,
                         }
