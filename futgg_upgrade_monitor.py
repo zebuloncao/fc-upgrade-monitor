@@ -3,15 +3,16 @@
 FUT.GG Upgrade Hub (简体中文) 自动监控、V5 2×2 网格出图与 Discord 推送脚本。
 
 核心特性：
-1. 监控 https://www.fut.gg/zh-cn/upgrade-hub/，支持自动翻页（?page=2, 3...）：
-   - 日常监控模式：从第 1 页往后扫描，遇到本地快照 (snapshots/upgrade_hub.json) 已记录的球员即自动停止；
-     若遇到大型更新单次超过 12 名球员，会自动继续翻页直到全部抓全。
-   - 手动测试模式（FORCE_TEST_COUNT）：自动翻页凑够指定人数（如 36 人 = 3 页）。
-2. 在每一页 DOM 卸载前，直接通过 Playwright 截取右侧「升级后卡面」以及每个胶囊里的官方透明图标
-   (PlayStyle / PlayStyle+ / 物品分数绿宝石 / 物品稀有度)，彻底避免 SVG Sprite 或 CDN 跨域丢图。
-3. 1:1 复刻定稿版 V5「FC动态卡升级」2×2 网格排版（深色卡面展示区 → 居中粗体球员名 → 底部紧凑胶囊，
-   直角画布防白边、顶栏绿黄渐变条、每张图最多 4 名球员自动分页、2x Retina 高清输出）。
-4. 通过 Discord Webhook 分批发送图片；支持 FORCE_TEST_COUNT 与 DRY_RUN 调试模式。
+1. 监控 https://www.fut.gg/zh-cn/upgrade-hub/，采用「无限滚动懒加载」抓取（FUT.GG Upgrade Hub
+   首屏默认只渲染 12 张卡，向下滚动才会继续加载后续卡片）：
+   - 日常监控模式：向下滚动直到触达本地快照 (snapshots/upgrade_hub.json) 已记录的旧球员即停止；
+   - 手动测试模式（FORCE_TEST_COUNT）：自动向下滚动直到凑够指定人数（如 36 人）。
+2. 拦截页面广告域名 + 注入去遮挡清理脚本（移除所有 fixed/sticky 浮动视频广告、iframe 与 cookie 弹窗），
+   并将目标卡面滚至视口正中央后截图，确保 100% 干净无广告遮挡。
+3. 精准指纹去重：联合 player_id + 升级后总评 (after_ovr) + 比较链接 (compare_href) + 全部增量胶囊，
+   彻底避免同一动态卡连续两次纯 +1 升级撞指纹。
+4. 1:1 复刻定稿版 V5「FC动态卡升级」2×2 网格排版，角色与比赛风格胶囊统一深色底衬托官方图标，
+   每张图最多 4 名球员自动分页，2x Retina 高清输出并推送到 Discord Webhook。
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Page, Route, sync_playwright
 
 # ==============================================================================
 # 基础配置
@@ -45,12 +46,43 @@ DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
 DISCORD_THREAD_ID = os.getenv("DISCORD_THREAD_ID", "").strip()
 
 MAX_PLAYERS_PER_IMAGE = int(os.getenv("MAX_PLAYERS_PER_IMAGE", "4"))
-MAX_PAGES_TO_SCAN = int(os.getenv("MAX_PAGES_TO_SCAN", "5"))
+MAX_SCROLL_ROUNDS = int(os.getenv("MAX_SCROLL_ROUNDS", "16"))
 FORCE_TEST_COUNT = int(os.getenv("FORCE_TEST_COUNT", "0"))
 INITIAL_PUSH_COUNT = int(os.getenv("INITIAL_PUSH_COUNT", "0"))
 DRY_RUN = os.getenv("DRY_RUN", "false").lower() in ("1", "true", "yes")
 
 BEIJING_TZ = timezone(timedelta(hours=8))
+
+# 常见广告与悬浮视频贴片域名拦截列表（防止广告遮挡卡面截图）
+AD_BLOCK_PATTERNS = (
+    "googlesyndication.com",
+    "doubleclick.net",
+    "googleadservices.com",
+    "adservice.google.",
+    "playwire.com",
+    "intergient.com",
+    "nitropay.com",
+    "snigelweb.com",
+    "primis.tech",
+    "vdo.ai",
+    "connatix.com",
+    "brid.tv",
+    "ex.co",
+    "adnxs.com",
+    "pubmatic.com",
+    "rubiconproject.com",
+    "openx.net",
+    "criteo.com",
+    "amazon-adsystem.com",
+    "imasdk.googleapis.com",
+    "taboola.com",
+    "outbrain.com",
+    "3lift.com",
+    "casalemedia.com",
+    "indexww.com",
+    "quantserve.com",
+    "scorecardresearch.com",
+)
 
 # 内嵌 FC INFORMATION 官方绿色图标（若本地存在 assets/fc_info_logo.png 则优先读取本地文件）
 DEFAULT_LOGO_B64 = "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"
@@ -69,11 +101,12 @@ def now_beijing() -> datetime:
     return datetime.now(BEIJING_TZ)
 
 
-def build_page_url(base_url: str, page_num: int) -> str:
-    if page_num <= 1:
-        return base_url
-    sep = "&" if "?" in base_url else "?"
-    return f"{base_url}{sep}page={page_num}"
+def block_ads_route(route: Route) -> None:
+    url = route.request.url.lower()
+    if any(pat in url for pat in AD_BLOCK_PATTERNS):
+        route.abort()
+        return
+    route.continue_()
 
 
 # ==============================================================================
@@ -112,8 +145,57 @@ def compute_fingerprint(
 
 
 # ==============================================================================
-# Playwright 抓取 FUT.GG Upgrade Hub 单页（标记卡面 + 标记每个官方图标）
+# 页面去广告遮挡 & 无限滚动加载抓取
 # ==============================================================================
+CLEAN_OVERLAYS_JS = r"""
+() => {
+  // 隐藏所有视频广告、iframe 广告、悬浮弹窗与 fixed/sticky 遮挡物
+  const selectors = [
+    'iframe',
+    'video',
+    '[id*="ad-"]',
+    '[id*="ads"]',
+    '[id*="nitro"]',
+    '[id*="playwire"]',
+    '[id*="snigel"]',
+    '[id*="primis"]',
+    '[id*="consent"]',
+    '[id*="cookie"]',
+    '[class*="ad-container"]',
+    '[class*="video-ad"]',
+    '[class*="sticky-ad"]',
+    '[class*="floating"]',
+    '[class*="consent"]',
+    '[class*="cookie"]',
+    'header',
+    'nav'
+  ];
+  for (const sel of selectors) {
+    document.querySelectorAll(sel).forEach((el) => {
+      if (el.tagName === 'HEADER' || el.tagName === 'NAV') {
+        const st = window.getComputedStyle(el);
+        if (st.position === 'fixed' || st.position === 'sticky') {
+          el.style.setProperty('display', 'none', 'important');
+        }
+      } else {
+        el.style.setProperty('display', 'none', 'important');
+        el.style.setProperty('visibility', 'hidden', 'important');
+      }
+    });
+  }
+  // 兜底扫一遍所有 position: fixed / sticky 的高层覆盖元素
+  document.querySelectorAll('div, aside, section').forEach((el) => {
+    const st = window.getComputedStyle(el);
+    if (st.position === 'fixed' || st.position === 'sticky') {
+      const z = parseInt(st.zIndex || '0', 10);
+      if (z >= 10 || el.querySelector('iframe, video')) {
+        el.style.setProperty('display', 'none', 'important');
+      }
+    }
+  });
+}
+"""
+
 EXTRACT_CARDS_JS = r"""
 () => {
   const candidates = [];
@@ -188,6 +270,69 @@ EXTRACT_CARDS_JS = r"""
     return null;
   }
 
+  function detectRoleLevel(el, iconEl, txt) {
+    if (/\+\+\s*$/.test(txt)) return '++';
+    if (/\+\s*$/.test(txt)) return '+';
+
+    const attrs = [
+      el.getAttribute('title') || '',
+      el.getAttribute('aria-label') || '',
+      (el.className || '').toString(),
+      el.dataset ? JSON.stringify(el.dataset) : '',
+    ];
+    if (iconEl) {
+      attrs.push(
+        iconEl.getAttribute('alt') || '',
+        iconEl.getAttribute('title') || '',
+        iconEl.getAttribute('aria-label') || '',
+        iconEl.getAttribute('src') || '',
+        iconEl.getAttribute('currentSrc') || '',
+        (iconEl.getAttribute('class') || ''),
+        (iconEl.outerHTML || '').slice(0, 1200)
+      );
+    }
+    const blob = attrs.join(' ').toLowerCase();
+
+    // 优先判定 ++（Role++）
+    if (
+      blob.includes('++') ||
+      /plus[-_\s]?plus|double[-_\s]?plus|role[-_\s]?2|familiarity[-_\s]?2|level[-_\s]?2|plusplus/.test(blob)
+    ) {
+      return '++';
+    }
+
+    // 判定 +（Role+）：常见为 plus 类名/文件名，或含绿色/金色十字 SVG 图标
+    if (
+      /role[-_\s]?plus|plus[-_\s]?role|familiarity[-_\s]?1|level[-_\s]?1|\bplus\b/.test(blob)
+    ) {
+      return '+';
+    }
+
+    // 兜底：检查图标是否为带 + 的内联 SVG（FUT.GG 的 Role+ 图标在 SVG 中通常带绿色/翠绿色 + 号）
+    if (iconEl && iconEl.tagName && iconEl.tagName.toUpperCase() === 'SVG') {
+      const svgRaw = (iconEl.outerHTML || '').toLowerCase();
+      // 检查是否包含两条十字交叉路径/绿色填充（排除纯白/纯灰的基础角色图标）
+      const hasGreen =
+        svgRaw.includes('#22c55e') ||
+        svgRaw.includes('#10b981') ||
+        svgRaw.includes('#4ade80') ||
+        svgRaw.includes('#00d26a') ||
+        svgRaw.includes('#16a34a') ||
+        svgRaw.includes('emerald') ||
+        svgRaw.includes('green');
+      const hasGold =
+        svgRaw.includes('#eab308') ||
+        svgRaw.includes('#facc15') ||
+        svgRaw.includes('#f59e0b') ||
+        svgRaw.includes('#ffd700') ||
+        svgRaw.includes('gold') ||
+        svgRaw.includes('amber');
+      if (hasGold) return '++';
+      if (hasGreen) return '+';
+    }
+    return '';
+  }
+
   function detectGoldIcon(el, iconEl, txt) {
     if (txt.endsWith('+')) return true;
     const cls = (
@@ -235,7 +380,6 @@ EXTRACT_CARDS_JS = r"""
     const idMatch = href.match(/\/players\/([^/?#]+)/);
     const playerId = idMatch ? idMatch[1] : `unknown_${idx}`;
 
-    // 给右侧升级卡容器打上唯一标记，供 Python 侧精准 element.screenshot()
     let shotTarget = afterLink;
     if (
       afterLink.parentElement &&
@@ -246,7 +390,7 @@ EXTRACT_CARDS_JS = r"""
     const shotAttr = `fc-upgrade-card-${idx}`;
     shotTarget.setAttribute('data-fc-shot', shotAttr);
 
-    // 提取球员名：优先取卡面 img 的 alt，最后回退到 URL slug
+    // 提取球员名
     let playerName = '';
     const imgs = Array.from(afterLink.querySelectorAll('img'));
     for (const im of imgs) {
@@ -268,7 +412,7 @@ EXTRACT_CARDS_JS = r"""
       }
     }
 
-    // 提取底部的增量变化胶囊（排除「比较」按钮、「新」角标以及卡面内部文字）
+    // 提取底部的增量变化胶囊
     const chips = [];
     const chipSeen = new Set();
 
@@ -313,6 +457,7 @@ EXTRACT_CARDS_JS = r"""
         icon_attr: iconAttr,
         has_icon: Boolean(iconEl),
         is_gold: detectGoldIcon(el, iconEl, txt),
+        role_level: detectRoleLevel(el, iconEl, txt),
       });
     }
 
@@ -367,58 +512,161 @@ def classify_chip(chip: dict[str, Any]) -> str:
         if re.search(r"\d[\d,]*\s*(?:→|->)\s*\d[\d,]*", text):
             return "score"
         return "rarity"
+    # 角色/位置相关胶囊（如 RB 边后卫、CAM 影子前锋+、CAM 影子前锋++）
+    if re.match(r"^(ST|CF|LW|RW|LM|RM|CAM|CM|CDM|LB|RB|LWB|RWB|CB|GK)(\s|$|[\u4e00-\u9fff])", upper):
+        lvl = chip.get("role_level", "")
+        if lvl == "++":
+            return "role_plusplus"
+        if lvl == "+":
+            return "role_plus"
+        return "role"
     if chip.get("is_gold") or text.endswith("+") or "++" in text:
-        if re.search(r"(ST|LW|RW|LM|RM|CAM|CM|CDM|LB|RB|CB|GK)", upper):
-            return "role"
         return "ps_plus"
     if chip.get("has_icon"):
         return "ps"
     return "stat"
 
 
-def scrape_single_page(page: Page, page_num: int) -> list[dict[str, Any]]:
-    target_url = build_page_url(UPGRADE_HUB_URL, page_num)
-    print(f"[INFO] 正在访问第 {page_num} 页: {target_url}")
-    page.goto(target_url, wait_until="domcontentloaded", timeout=60_000)
-
-    try:
-        page.wait_for_selector('a[href*="/players/"]', timeout=30_000)
-    except Exception:
-        print(f"[WARN] 第 {page_num} 页等待球员链接超时，尝试继续解析当前 DOM", file=sys.stderr)
-
-    # 轻度滚动触发懒加载卡面与图标
-    page.evaluate("window.scrollTo(0, 700)")
-    page.wait_for_timeout(1000)
-    page.evaluate("window.scrollTo(0, 0)")
-    page.wait_for_timeout(600)
-
-    raw_cards: list[dict[str, Any]] = page.evaluate(EXTRACT_CARDS_JS)
-    print(f"[INFO] 第 {page_num} 页解析到 {len(raw_cards)} 条升级记录")
-
+def enrich_cards(raw_cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
     enriched: list[dict[str, Any]] = []
+    seen_fps: set[str] = set()
     for item in raw_cards:
         for chip in item["chips"]:
             chip["kind"] = classify_chip(chip)
-        chip_texts = [c["text"] for c in item["chips"]]
-        item["fingerprint"] = compute_fingerprint(
+        chip_texts = [f"{c['text']}{c.get('role_level', '')}" if c["kind"].startswith("role") and not c["text"].endswith("+") else c["text"] for c in item["chips"]]
+        fp = compute_fingerprint(
             item["player_id"],
             item.get("after_ovr", ""),
             item.get("compare_href", ""),
             chip_texts,
         )
+        if fp in seen_fps:
+            continue
+        seen_fps.add(fp)
+        item["fingerprint"] = fp
         enriched.append(item)
-
     return enriched
 
 
+def scrape_with_infinite_scroll(
+    page: Page,
+    seen: dict[str, Any],
+    is_first_run: bool,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """
+    通过无限滚动触发 FUT.GG Upgrade Hub 懒加载卡片，直到凑满目标人数或触达旧快照。
+    """
+    print(f"[INFO] 正在访问 {UPGRADE_HUB_URL} ...")
+    page.goto(UPGRADE_HUB_URL, wait_until="domcontentloaded", timeout=60_000)
+
+    try:
+        page.wait_for_selector('a[href*="/players/"]', timeout=30_000)
+    except Exception:
+        print("[WARN] 等待球员链接超时，尝试继续解析当前 DOM", file=sys.stderr)
+
+    page.wait_for_timeout(1200)
+    page.evaluate(CLEAN_OVERLAYS_JS)
+
+    if FORCE_TEST_COUNT > 0:
+        target_count = FORCE_TEST_COUNT
+        max_rounds = max(MAX_SCROLL_ROUNDS, math.ceil(FORCE_TEST_COUNT / 6) + 4)
+    elif is_first_run:
+        # 首次静默建基线，滚 2 轮覆盖前 24 人左右
+        target_count = max(24, INITIAL_PUSH_COUNT)
+        max_rounds = 4
+    else:
+        target_count = 120
+        max_rounds = MAX_SCROLL_ROUNDS
+
+    cards: list[dict[str, Any]] = []
+    stagnant_rounds = 0
+
+    for round_idx in range(1, max_rounds + 1):
+        # 每次先清理可能延迟弹出的广告遮挡层
+        page.evaluate(CLEAN_OVERLAYS_JS)
+        raw_cards = page.evaluate(EXTRACT_CARDS_JS)
+        cards = enrich_cards(raw_cards)
+        print(f"[INFO] 滚动第 {round_idx} 轮：当前已加载 {len(cards)} 条有效升级记录")
+
+        # 停止条件 1：测试模式或首次建基线已凑够人数
+        if (FORCE_TEST_COUNT > 0 or is_first_run) and len(cards) >= target_count:
+            print(f"[INFO] 已加载 {len(cards)} 条，满足目标数量 ({target_count})，停止滚动")
+            break
+
+        # 停止条件 2：日常监控模式已触达本地快照中的旧记录
+        if not FORCE_TEST_COUNT and not is_first_run and any(c["fingerprint"] in seen for c in cards):
+            print("[INFO] 已触达本地快照基线，停止继续滚动")
+            break
+
+        prev_len = len(cards)
+
+        # 尝试点击可能存在的「加载更多 / Load More」按钮，否则滚动到页面底部触发无限滚动
+        clicked_more = page.evaluate(
+            r"""() => {
+              const btns = Array.from(document.querySelectorAll('button, a'));
+              const moreBtn = btns.find((b) => {
+                const t = (b.innerText || '').trim().toLowerCase();
+                return t === '加载更多' || t === '显示更多' || t === 'load more' || t === 'show more';
+              });
+              if (moreBtn) {
+                moreBtn.click();
+                return true;
+              }
+              return false;
+            }"""
+        )
+        if not clicked_more:
+            # 分段滚动到底部，触发 IntersectionObserver 懒加载
+            page.evaluate(
+                """() => {
+                  window.scrollTo(0, document.body.scrollHeight - 600);
+                }"""
+            )
+            page.wait_for_timeout(600)
+            page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+
+        page.wait_for_timeout(1800)
+
+        # 再次检测是否有新卡片加载出来
+        new_len = len(enrich_cards(page.evaluate(EXTRACT_CARDS_JS)))
+        if new_len <= prev_len:
+            stagnant_rounds += 1
+            if stagnant_rounds >= 2:
+                print(f"[INFO] 连续 {stagnant_rounds} 轮未加载出更多卡片，已到达列表底部（共 {new_len} 条）")
+                break
+        else:
+            stagnant_rounds = 0
+
+    # 最终重新标记并解析一次，确保所有 DOM data-fc-shot / data-fc-icon 属性完整
+    page.evaluate(CLEAN_OVERLAYS_JS)
+    cards = enrich_cards(page.evaluate(EXTRACT_CARDS_JS))
+
+    if FORCE_TEST_COUNT > 0:
+        to_push = cards[:FORCE_TEST_COUNT]
+    elif is_first_run:
+        to_push = cards[:INITIAL_PUSH_COUNT] if INITIAL_PUSH_COUNT > 0 else []
+    else:
+        to_push = [c for c in cards if c["fingerprint"] not in seen]
+
+    if to_push:
+        print(f"[INFO] 共命中 {len(to_push)} 名待推送球员，开始无遮挡截取卡面与官方图标...")
+        capture_card_and_icon_screenshots(page, to_push)
+
+    return cards, to_push
+
+
 def capture_card_and_icon_screenshots(page: Page, items: list[dict[str, Any]]) -> None:
-    """在当前页面未翻页前，截取需要推送的球员升级卡面 + 每个胶囊里的官方透明图标。"""
+    """将每个卡面滚到视口中央、隐藏所有悬浮遮挡层后再截取卡面与透明底官方图标。"""
+    page.evaluate(CLEAN_OVERLAYS_JS)
+
     for item in items:
         shot_attr = item["shot_attr"]
         locator = page.locator(f'[data-fc-shot="{shot_attr}"]').first
         try:
-            locator.scroll_into_view_if_needed(timeout=5_000)
-            page.wait_for_timeout(120)
+            # 滚动到视口正中央，彻底避开顶部栏和底部栏
+            locator.evaluate("el => el.scrollIntoView({block: 'center', inline: 'center'})")
+            page.wait_for_timeout(180)
+            page.evaluate(CLEAN_OVERLAYS_JS)
             png_bytes = locator.screenshot(type="png")
             b64 = base64.b64encode(png_bytes).decode("ascii")
             item["card_img_data_uri"] = f"data:image/png;base64,{b64}"
@@ -433,7 +681,9 @@ def capture_card_and_icon_screenshots(page: Page, items: list[dict[str, Any]]) -
                 continue
             icon_loc = page.locator(f'[data-fc-icon="{icon_attr}"]').first
             try:
-                icon_loc.scroll_into_view_if_needed(timeout=3_000)
+                icon_loc.evaluate("el => el.scrollIntoView({block: 'center', inline: 'center'})")
+                # 临时清掉图标自身背景色，配合 omit_background=True 保证干净透明
+                icon_loc.evaluate("el => { el.style.background = 'transparent'; }")
                 icon_bytes = icon_loc.screenshot(type="png", omit_background=True)
                 icon_b64 = base64.b64encode(icon_bytes).decode("ascii")
                 chip["icon_data_uri"] = f"data:image/png;base64,{icon_b64}"
@@ -442,82 +692,6 @@ def capture_card_and_icon_screenshots(page: Page, items: list[dict[str, Any]]) -
                     f"[WARN] 截取图标失败 ({item['player_name']} - {chip['text']}): {exc}",
                     file=sys.stderr,
                 )
-
-
-def scrape_with_pagination(
-    page: Page,
-    seen: dict[str, Any],
-    is_first_run: bool,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """
-    自动翻页抓取升级记录，并即时对需要推送的球员完成卡面与图标截图。
-    返回: (all_scanned_cards, to_push_cards)
-    """
-    if FORCE_TEST_COUNT > 0:
-        max_pages = max(MAX_PAGES_TO_SCAN, math.ceil(FORCE_TEST_COUNT / 12) + 1)
-    elif is_first_run:
-        # 首次静默建基线，默认扫描前 2 页（24 人）防止跨页抖动
-        max_pages = min(2, MAX_PAGES_TO_SCAN)
-    else:
-        max_pages = MAX_PAGES_TO_SCAN
-
-    all_cards: list[dict[str, Any]] = []
-    to_push: list[dict[str, Any]] = []
-    run_fingerprints: set[str] = set()
-
-    for page_num in range(1, max_pages + 1):
-        page_cards = scrape_single_page(page, page_num)
-        if not page_cards:
-            print(f"[INFO] 第 {page_num} 页无记录，停止翻页")
-            break
-
-        # 过滤本次运行内跨页重复的记录
-        unique_page_cards: list[dict[str, Any]] = []
-        for c in page_cards:
-            if c["fingerprint"] not in run_fingerprints:
-                run_fingerprints.add(c["fingerprint"])
-                unique_page_cards.append(c)
-
-        if not unique_page_cards:
-            print(f"[INFO] 第 {page_num} 页与前页完全重复（已到达末页），停止翻页")
-            break
-
-        all_cards.extend(unique_page_cards)
-
-        # 筛选本页需要推送并立即截图的球员
-        page_to_push: list[dict[str, Any]] = []
-        hit_existing = False
-
-        if FORCE_TEST_COUNT > 0:
-            remaining = FORCE_TEST_COUNT - len(to_push)
-            if remaining > 0:
-                page_to_push = unique_page_cards[:remaining]
-        elif is_first_run:
-            if INITIAL_PUSH_COUNT > 0:
-                remaining = INITIAL_PUSH_COUNT - len(to_push)
-                if remaining > 0:
-                    page_to_push = unique_page_cards[:remaining]
-        else:
-            for c in unique_page_cards:
-                if c["fingerprint"] in seen:
-                    hit_existing = True
-                else:
-                    page_to_push.append(c)
-
-        if page_to_push:
-            print(f"[INFO] 第 {page_num} 页命中 {len(page_to_push)} 名待推送球员，正在截取卡面与官方图标...")
-            capture_card_and_icon_screenshots(page, page_to_push)
-            to_push.extend(page_to_push)
-
-        # 提前停止条件
-        if FORCE_TEST_COUNT > 0 and len(to_push) >= FORCE_TEST_COUNT:
-            print(f"[INFO] 测试模式已凑够 {len(to_push)} 名球员，停止翻页")
-            break
-        if not FORCE_TEST_COUNT and not is_first_run and hit_existing:
-            print(f"[INFO] 第 {page_num} 页已触达快照基线，停止继续翻页")
-            break
-
-    return all_cards, to_push
 
 
 # ==============================================================================
@@ -651,7 +825,6 @@ html, body {
   align-items: stretch;
 }
 
-/* 当本页仅有 1 名球员时，单卡居中展示避免半边留空 */
 .canvas-body.single-item {
   grid-template-columns: minmax(0, 380px);
   justify-content: center;
@@ -730,8 +903,8 @@ html, body {
 }
 
 .chip img {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
   object-fit: contain;
   display: block;
@@ -780,10 +953,35 @@ html, body {
   border: 1px solid #6d28d9;
 }
 
+/* 角色胶囊统一使用深炭黑底，明确区分普通角色 / 角色+ / 角色++ */
 .chip-role {
-  background: #eef2ff;
-  color: #3730a3;
-  border: 1px solid #c7d2fe;
+  background: #181a24;
+  color: #e5e7eb;
+  border: 1px solid #373f5e;
+}
+
+.chip-role-plus {
+  background: #12241d;
+  color: #ecfdf5;
+  border: 1px solid #10b981;
+}
+
+.chip-role-plusplus {
+  background: #241e0f;
+  color: #fef3c7;
+  border: 1.5px solid #eab308;
+}
+
+.role-badge-plus {
+  color: #34d399;
+  font-weight: 900;
+  margin-left: 1px;
+}
+
+.role-badge-plusplus {
+  color: #facc15;
+  font-weight: 900;
+  margin-left: 1px;
 }
 
 .canvas-footer {
@@ -830,13 +1028,20 @@ def render_chip_html(chip: dict[str, Any]) -> str:
             return f'<span class="chip chip-stat"><span class="plus">{num_part}</span> {label_part}</span>'
         return f'<span class="chip chip-stat">{safe_text}</span>'
     if kind == "ps_plus":
-        return f'<span class="chip chip-ps-plus">{icon_html}{safe_text}</span>'
+        display_text = safe_text if raw_text.endswith("+") else f"{safe_text}+"
+        return f'<span class="chip chip-ps-plus">{icon_html}{display_text}</span>'
     if kind == "ps":
         return f'<span class="chip chip-ps">{icon_html}{safe_text}</span>'
     if kind == "score":
         return f'<span class="chip chip-score">{icon_html}{safe_text}</span>'
     if kind == "rarity":
         return f'<span class="chip chip-rarity">{icon_html}{safe_text}</span>'
+    if kind == "role_plusplus":
+        clean_name = html.escape(re.sub(r"\+\+?$", "", raw_text).strip())
+        return f'<span class="chip chip-role-plusplus">{icon_html}{clean_name}<span class="role-badge-plusplus">++</span></span>'
+    if kind == "role_plus":
+        clean_name = html.escape(re.sub(r"\+$", "", raw_text).strip())
+        return f'<span class="chip chip-role-plus">{icon_html}{clean_name}<span class="role-badge-plus">+</span></span>'
     return f'<span class="chip chip-role">{icon_html}{safe_text}</span>'
 
 
@@ -1033,10 +1238,12 @@ def main() -> int:
                 "Chrome/131.0.0.0 Safari/537.36"
             ),
         )
+        # 在浏览器上下文层拦截广告域名，防止悬浮视频广告遮挡卡面
+        context.route("**/*", block_ads_route)
         page = context.new_page()
 
         try:
-            all_cards, to_push = scrape_with_pagination(page, seen, is_first_run)
+            all_cards, to_push = scrape_with_infinite_scroll(page, seen, is_first_run)
             if not all_cards:
                 print("[WARN] 本次未抓取到任何升级记录，跳过更新快照与推送")
                 return 0
