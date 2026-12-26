@@ -1,9 +1,6 @@
 name: FC动态卡升级监控 (FUT.GG Upgrade Hub)
 
 on:
-  schedule:
-    # 每 15 分钟巡检一次 FUT.GG Upgrade Hub
-    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       force_test_count:
