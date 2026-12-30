@@ -612,7 +612,129 @@
         "LW 边路组织核心"
       ],
       "first_seen_at": "2026-12-25T15:01:06+08:00"
+    },
+    "925f9cbd69565844": {
+      "player_id": "279769-diogo-martins-travassos-diogo-travassos",
+      "player_name": "Diogo Travassos",
+      "after_ovr": "85",
+      "compare_href": "",
+      "chips": [
+        "切入传球",
+        "+1 DEF",
+        "+1 PHY"
+      ],
+      "first_seen_at": "2026-12-30T21:01:13+08:00"
+    },
+    "3ad71f4110659c87": {
+      "player_id": "260404-zaid-romero",
+      "player_name": "Romero",
+      "after_ovr": "85",
+      "compare_href": "",
+      "chips": [
+        "预判",
+        "+1 DEF",
+        "+1 PHY"
+      ],
+      "first_seen_at": "2026-12-30T21:01:13+08:00"
+    },
+    "0f24301ac2c8e812": {
+      "player_id": "246669-bukayo-saka",
+      "player_name": "Saka",
+      "after_ovr": "89",
+      "compare_href": "",
+      "chips": [
+        "RW 边锋",
+        "RW 内锋",
+        "RW 边路组织核心"
+      ],
+      "first_seen_at": "2026-12-30T21:01:13+08:00"
+    },
+    "7a46db9f222d544d": {
+      "player_id": "275418-younes-taha",
+      "player_name": "Taha",
+      "after_ovr": "86",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+2 PAS",
+        "+2 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "2,625 → 5,125"
+      ],
+      "first_seen_at": "2026-12-30T21:01:13+08:00"
+    },
+    "1b02d246b2e53e01": {
+      "player_id": "275138-lamine-camara",
+      "player_name": "Camara",
+      "after_ovr": "86",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "拦截",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "2,625 → 5,125"
+      ],
+      "first_seen_at": "2026-12-30T21:01:13+08:00"
+    },
+    "a83ec5c349dc8621": {
+      "player_id": "271132-gabriel-silva-vieira-gabriel-silva",
+      "player_name": "Gabriel Silva",
+      "after_ovr": "87",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "6,150 → 8,250"
+      ],
+      "first_seen_at": "2026-12-30T21:01:13+08:00"
+    },
+    "e81db8026494dfe4": {
+      "player_id": "251479-maxim-de-cuyper",
+      "player_name": "De Cuyper",
+      "after_ovr": "87",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "5,125 → 6,875"
+      ],
+      "first_seen_at": "2026-12-30T21:01:13+08:00"
+    },
+    "dd671cd0d9db5dac": {
+      "player_id": "207862-matthias-ginter",
+      "player_name": "Ginter",
+      "after_ovr": "87",
+      "compare_href": "",
+      "chips": [
+        "+1 OVR",
+        "+1 PAC",
+        "+1 SHO",
+        "+1 PAS",
+        "+1 DRI",
+        "+1 DEF",
+        "+1 PHY",
+        "5,125 → 6,875"
+      ],
+      "first_seen_at": "2026-12-30T21:01:13+08:00"
     }
   },
-  "updated_at": "2026-12-25T15:01:06+08:00"
+  "updated_at": "2026-12-30T21:01:13+08:00"
 }
